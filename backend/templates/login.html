@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Вход — ИС «SCADA-Архиватор»{% endblock %}
+{% block content %}
+<div style="max-width: 420px; margin: 60px auto;">
+    <div class="card">
+        <h2>Вход в ИС «SCADA-Архиватор»</h2>
+        {% if err %}
+        <div class="alert alert-err">{{ err }}</div>
+        {% endif %}
+        <form method="post" action="/login">
+            <div class="form-row">
+                <label for="username">Имя пользователя</label>
+                <input id="username" type="text" name="username" required autofocus placeholder="operator1">
+            </div>
+            <div class="form-row">
+                <label for="password">Пароль</label>
+                <input id="password" type="password" name="password" required placeholder="demo_hash_op">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Войти</button>
+        </form>
+        <div class="muted" style="margin-top: 16px;">
+            Демо-учётные записи:<br>
+            <code>operator1</code> / <code>demo_hash_op</code> (Оператор)<br>
+            <code>metrologist</code> / <code>demo_hash_metro</code> (Метролог)<br>
+            <code>analyst1</code> / <code>demo_hash_an</code> (Аналитик)
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.idea/
+.vscode/
+.env
+skills/
+project_dump.txt
+*.log
+.DS_Store

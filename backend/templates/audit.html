@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Журнал аудита — ИС «SCADA-Архиватор»{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Сквозной журнал аудита DML-операций</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Время</th>
+                    <th>Операция</th>
+                    <th>Таблица</th>
+                    <th>Запись</th>
+                    <th>Пользователь</th>
+                    <th>Было / Стало</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td>{{ log.log_id }}</td>
+                    <td>{{ log.op_time.strftime('%d.%m %H:%M:%S') }}</td>
+                    <td><span class="badge badge-info">{{ log.op_type }}</span></td>
+                    <td><code>{{ log.table_name }}</code></td>
+                    <td>{{ log.record_id or '—' }}</td>
+                    <td>{{ log.user_name or 'system' }}</td>
+                    <td style="max-width: 480px;">
+                        {% if log.old_json %}<div class="muted">old: <code>{{ log.old_json }}</code></div>{% endif %}
+                        {% if log.new_json %}<div>new: <code>{{ log.new_json }}</code></div>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="muted">Записи аудита отсутствуют или недоступны для вашей роли.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

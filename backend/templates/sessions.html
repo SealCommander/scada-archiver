@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}Диспетчеризация сессий — ИС «SCADA-Архиватор»{% endblock %}
+{% block head_extra %}
+<style>
+    .channel-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+        gap: 10px;
+        margin-top: 8px;
+    }
+    .channel-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #0f172a;
+        cursor: pointer;
+    }
+    .channel-item.disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+    .channel-item input[type="checkbox"] {
+        margin-top: 3px;
+        width: auto;
+        transform: scale(1.15);
+    }
+    .channel-meta {
+        flex: 1;
+        min-width: 0;
+    }
+    .channel-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #f8fafc;
+    }
+    .channel-sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-top: 2px;
+    }
+    .inline-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Запуск новой сессии испытаний</h2>
+    <form method="post" action="/sessions/start">
+        <div class="grid-3">
+            <div class="form-row">
+                <label for="sample_id">Испытуемый образец (DUT)</label>
+                <select id="sample_id" name="sample_id" required>
+                    {% for s in available_samples %}
+                    <option value="{{ s.sample_id }}">
+                        {{ s.serial_number }} ({{ s.batch_code }}, {{ s.sample_type }}) — {{ s.status }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="profile_id">Технологический профиль</label>
+                <select id="profile_id" name="profile_id" required>
+                    {% for p in profiles %}
+                    <option value="{{ p.profile_id }}">
+                        {{ p.profile_name }} ({{ p.sample_type }},
+                        {% if p.planned_duration_sec %}{{ p.planned_duration_sec }} с{% else %}без лимита{% endif %},
+                        {{ p.sample_rate_hz }} Гц)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="notes">Примечание к испытанию</label>
+                <input id="notes" type="text" name="notes" placeholder="Например: прогон после калибровки">
+            </div>
+        </div>
+
+        <div class="form-row" style="margin-top: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <label style="margin: 0;">Бронируемые каналы измерительного стенда</label>
+                <div class="inline-actions">
+                    <button type="button" class="btn btn-sm" id="btn-select-free">Выбрать свободные каналы</button>
+                    <button type="button" class="btn btn-sm" id="btn-clear-channels">Сбросить выбор</button>
+                </div>
+            </div>
+            <div class="channel-grid">
+                {% for ch in channels %}
+                {% set is_free = ch.is_online and not ch.busy_session_id %}
+                <label class="channel-item {% if not is_free %}disabled{% endif %}">
+                    <input
+                        type="checkbox"
+                        name="channel_ids"
+                        value="{{ ch.channel_id }}"
+                        data-free="{{ 'true' if is_free else 'false' }}"
+                        {% if not is_free %}disabled{% endif %}
+                    >
+                    <div class="channel-meta">
+                        <div class="channel-title">
+                            {{ ch.display_name }}
+                            {% if not ch.is_online %}
+                                <span class="badge badge-err">Офлайн</span>
+                            {% elif ch.busy_session_id %}
+                                <span class="badge badge-warn">Занят: сессия №{{ ch.busy_session_id }}</span>
+                            {% else %}
+                                <span class="badge badge-ok">Свободен</span>
+                            {% endif %}
+                        </div>
+                        <div class="channel-sub">
+                            {{ ch.device_name }} ({{ ch.model_name }}) · CH{{ ch.channel_index }} · <code>{{ ch.attribute_name }}</code> [{{ ch.unit }}]
+                        </div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+            <button type="submit" class="btn btn-primary">Запустить сессию и забронировать каналы</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Журнал сессий испытаний</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Образец</th>
+                    <th>Профиль</th>
+                    <th>Каналы стенда</th>
+                    <th>Временной регламент</th>
+                    <th>Вердикт</th>
+                    <th>Точек (вал./всего)</th>
+                    <th>Управление</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sess in sessions %}
+                <tr>
+                    <td><strong>#{{ sess.session_id }}</strong></td>
+                    <td>
+                        {{ sess.sample_sn }}<br>
+                        <span class="muted">{{ sess.batch_code }}</span>
+                    </td>
+                    <td>
+                        {{ sess.profile_name }}
+                        {% if sess.notes %}<div class="muted">{{ sess.notes }}</div>{% endif %}
+                    </td>
+                    <td><span class="muted">{{ sess.channels_label }}</span></td>
+                    <td>
+                        Старт: {{ sess.start_time.strftime('%d.%m %H:%M:%S') if sess.start_time else '—' }}<br>
+                        {% if sess.planned_end_time %}
+                        <span class="muted">План. финиш: {{ sess.planned_end_time.strftime('%H:%M:%S') }}</span><br>
+                        {% endif %}
+                        {% if sess.end_time %}
+                        <span class="muted">Факт. финиш: {{ sess.end_time.strftime('%H:%M:%S') }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sess.verdict == 'RUNNING' %}
+                            <span class="badge badge-info">RUNNING</span>
+                        {% elif sess.verdict == 'PASSED' %}
+                            <span class="badge badge-ok">PASSED</span>
+                        {% elif sess.verdict in ('CONTACT_FAIL', 'OVERLOAD') %}
+                            <span class="badge badge-err">{{ sess.verdict }}</span>
+                        {% else %}
+                            <span class="badge badge-warn">{{ sess.verdict }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ sess.valid_pts }} / {{ sess.total_pts }}</td>
+                    <td>
+                        {% if sess.verdict == 'RUNNING' %}
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            <form method="post" action="/sessions/{{ sess.session_id }}/simulate" class="inline-actions">
+                                <select name="mode" style="width: auto; padding: 4px 6px; font-size: 0.8rem;">
+                                    <option value="normal">normal</option>
+                                    <option value="contact_loss">contact_loss</option>
+                                    <option value="overload">overload</option>
+                                    <option value="trigger_timeout">trigger_timeout</option>
+                                </select>
+                                <input type="number" name="points" min="1" placeholder="по профилю" style="width: 96px; padding: 4px 6px; font-size: 0.8rem;">
+                                <button type="submit" class="btn btn-sm btn-primary">Симуляция</button>
+                            </form>
+                            <div class="inline-actions">
+                                <form method="post" action="/sessions/{{ sess.session_id }}/finalize">
+                                    <input type="hidden" name="abort" value="false">
+                                    <button type="submit" class="btn btn-sm">Завершить</button>
+                                </form>
+                                <form method="post" action="/sessions/{{ sess.session_id }}/finalize">
+                                    <input type="hidden" name="abort" value="true">
+                                    <button type="submit" class="btn btn-sm btn-danger">Прервать</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% else %}
+                        <span class="muted">Завершена</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Последние аппаратные инциденты</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Время</th>
+                    <th>Сессия</th>
+                    <th>Канал</th>
+                    <th>Тип</th>
+                    <th>Важность</th>
+                    <th>Детали</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inc in incidents %}
+                <tr>
+                    <td>{{ inc.incident_time.strftime('%d.%m %H:%M:%S') }}</td>
+                    <td>#{{ inc.session_id }}</td>
+                    <td>{{ inc.channel_name or '—' }}</td>
+                    <td><code>{{ inc.incident_type }}</code></td>
+                    <td>
+                        {% if inc.severity == 'CRITICAL' %}
+                        <span class="badge badge-err">{{ inc.severity }}</span>
+                        {% elif inc.severity == 'WARNING' %}
+                        <span class="badge badge-warn">{{ inc.severity }}</span>
+                        {% else %}
+                        <span class="badge badge-info">{{ inc.severity }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ inc.details }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="muted">Инцидентов пока не зафиксировано.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.getElementById('btn-select-free')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="channel_ids"]').forEach(cb => {
+        if (cb.dataset.free === 'true' && !cb.disabled) {
+            cb.checked = true;
+        }
+    });
+});
+document.getElementById('btn-clear-channels')?.addEventListener('click', () => {
+    document.querySelectorAll('input[name="channel_ids"]').forEach(cb => {
+        cb.checked = false;
+    });
+});
+</script>
+{% endblock %}

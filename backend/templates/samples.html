@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Образцы (DUT) — ИС «SCADA-Архиватор»{% endblock %}
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <h2>Регистрация одиночного образца</h2>
+        <form method="post" action="/samples/create">
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="s_batch">Партия</label>
+                    <select id="s_batch" name="batch_id" required>
+                        {% for b in batches %}
+                        <option value="{{ b.batch_id }}">{{ b.batch_code }} ({{ b.wafer_material or '—' }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label for="s_type">Тип образца</label>
+                    <select id="s_type" name="sample_type_id" required>
+                        {% for st in sample_types %}
+                        <option value="{{ st.sample_type_id }}">{{ st.type_name }} ({{ st.expected_iv_model }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="s_sn">Серийный номер</label>
+                    <input id="s_sn" type="text" name="serial_number" required placeholder="KD213-010">
+                </div>
+                <div class="form-row">
+                    <label for="s_pad">Координата площадки</label>
+                    <input id="s_pad" type="text" name="pad_coord" placeholder="PAD-10">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Создать образец</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Пакетная генерация серии образцов</h2>
+        <form method="post" action="/samples/generate-batch">
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="g_batch">Партия</label>
+                    <select id="g_batch" name="batch_id" required>
+                        {% for b in batches %}
+                        <option value="{{ b.batch_id }}">{{ b.batch_code }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label for="g_type">Тип образца</label>
+                    <select id="g_type" name="sample_type_id" required>
+                        {% for st in sample_types %}
+                        <option value="{{ st.sample_type_id }}">{{ st.type_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="form-row">
+                    <label for="g_prefix">Префикс</label>
+                    <input id="g_prefix" type="text" name="prefix" required placeholder="KD213">
+                </div>
+                <div class="form-row">
+                    <label for="g_start">От №</label>
+                    <input id="g_start" type="number" name="start_num" required value="10">
+                </div>
+                <div class="form-row">
+                    <label for="g_end">До №</label>
+                    <input id="g_end" type="number" name="end_num" required value="15">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Сгенерировать серию</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Реестр образцов (DUT)</h2>
+    <form method="get" action="/samples" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Поиск по серийному № или партии" style="max-width: 280px;">
+        <select name="status_filter" style="max-width: 180px;">
+            <option value="">Все статусы</option>
+            {% for st in ['READY', 'TESTING', 'PASSED', 'REJECTED'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn">Фильтр</button>
+    </form>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Серийный №</th>
+                    <th>Площадка</th>
+                    <th>Партия</th>
+                    <th>Тип</th>
+                    <th>Статус</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in samples %}
+                <tr>
+                    <td>{{ s.sample_id }}</td>
+                    <td><strong>{{ s.serial_number }}</strong></td>
+                    <td>{{ s.pad_coord or '—' }}</td>
+                    <td>{{ s.batch_code }}</td>
+                    <td>{{ s.sample_type }}</td>
+                    <td>
+                        {% if s.status == 'PASSED' %}
+                        <span class="badge badge-ok">{{ s.status }}</span>
+                        {% elif s.status == 'TESTING' %}
+                        <span class="badge badge-info">{{ s.status }}</span>
+                        {% elif s.status == 'REJECTED' %}
+                        <span class="badge badge-err">{{ s.status }}</span>
+                        {% else %}
+                        <span class="badge badge-muted">{{ s.status }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

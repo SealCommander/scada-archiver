@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Аналитика — ИС «SCADA-Архиватор»{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Аналитика телеметрии и надёжности стенда</h2>
+    <div class="grid-3">
+        <div class="form-row">
+            <label for="an_session_id">Сессия</label>
+            <select id="an_session_id">
+                {% for s in sessions %}
+                <option value="{{ s.session_id }}">#{{ s.session_id }} — {{ s.serial_number }} ({{ s.verdict }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="an_channel_id">Канал (для временного ряда)</label>
+            <select id="an_channel_id">
+                {% for ch in channels %}
+                <option value="{{ ch.channel_id }}">{{ ch.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-row" style="display: flex; align-items: flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-load-analytics">Обновить данные</button>
+        </div>
+    </div>
+    <pre id="analytics-json" style="background: #0f172a; padding: 14px; border-radius: 8px; border: 1px solid var(--border); overflow-x: auto; font-size: 0.82rem;">Загрузка...</pre>
+</div>
+<script>
+async function loadAnalytics() {
+    const sid = document.getElementById('an_session_id')?.value || 1;
+    const cid = document.getElementById('an_channel_id')?.value || 1;
+    const resp = await fetch(`/api/analytics/overview?session_id=${encodeURIComponent(sid)}&channel_id=${encodeURIComponent(cid)}`);
+    const data = await resp.json();
+    document.getElementById('analytics-json').textContent = JSON.stringify(data, null, 2);
+}
+document.getElementById('btn-load-analytics')?.addEventListener('click', loadAnalytics);
+loadAnalytics();
+</script>
+{% endblock %}

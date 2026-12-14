@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ИС «SCADA-Архиватор»{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-2: #273449;
+            --border: #334155;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --err: #ef4444;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .brand {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--accent);
+            text-decoration: none;
+        }
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        nav a {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+        nav a:hover { background: var(--surface-2); color: var(--text); }
+        nav a.active { background: var(--accent); color: #0b1120; font-weight: 600; }
+        .user-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+        .user-bar strong { color: var(--text); }
+        main {
+            max-width: 1380px;
+            margin: 24px auto;
+            padding: 0 20px 40px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        h1, h2, h3 { margin-top: 0; color: #f8fafc; }
+        h2 { font-size: 1.15rem; margin-bottom: 14px; }
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.94rem;
+            border: 1px solid transparent;
+        }
+        .alert-ok {
+            background: rgba(34, 197, 94, 0.12);
+            border-color: rgba(34, 197, 94, 0.4);
+            color: #86efac;
+        }
+        .alert-err {
+            background: rgba(239, 68, 68, 0.14);
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+        }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+        input[type="text"],
+        input[type="password"],
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            color: var(--text);
+            font-size: 0.92rem;
+            font-family: inherit;
+        }
+        textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .form-row { margin-bottom: 12px; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .btn:hover { filter: brightness(1.12); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #0b1120; }
+        .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+        .btn-warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+        .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 9px 10px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+        .table-wrap { overflow-x: auto; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+        .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .badge-err { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+        .badge-info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+        .badge-muted { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.82rem;
+            background: #0f172a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+        }
+        .muted { color: var(--muted); font-size: 0.85rem; }
+    </style>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% if user %}
+<header>
+    <a href="/" class="brand">ИС «SCADA-Архиватор»</a>
+    <nav>
+        <a href="/" class="{% if active_tab == 'sessions' %}active{% endif %}">Сессии</a>
+        <a href="/samples" class="{% if active_tab == 'samples' %}active{% endif %}">Образцы (DUT)</a>
+        <a href="/equipment" class="{% if active_tab == 'equipment' %}active{% endif %}">Оборудование и SCPI</a>
+        <a href="/analytics" class="{% if active_tab == 'analytics' %}active{% endif %}">Аналитика</a>
+        {% if user.role == 'role_metrologist' %}
+        <a href="/audit" class="{% if active_tab == 'audit' %}active{% endif %}">Аудит</a>
+        {% endif %}
+    </nav>
+    <div class="user-bar">
+        <span><strong>{{ user.full_name }}</strong> ({{ user.role_label }})</span>
+        <a href="/logout" class="btn btn-sm">Выход</a>
+    </div>
+</header>
+{% endif %}
+<main>
+    {% if msg_ok %}
+    <div class="alert alert-ok">{{ msg_ok }}</div>
+    {% endif %}
+    {% if msg_err %}
+    <div class="alert alert-err">{{ msg_err }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Оборудование и каналы SCPI — ИС «SCADA-Архиватор»{% endblock %}
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <h2>Регистрация прибора в реестре</h2>
+        <form method="post" action="/devices/register">
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="device_type_id">Тип оборудования</label>
+                    <select id="device_type_id" name="device_type_id" required>
+                        {% for dt in device_types %}
+                        <option value="{{ dt.device_type_id }}">{{ dt.type_name }} ({{ dt.protocol }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label for="tango_uri">Tango URI</label>
+                    <input id="tango_uri" type="text" name="tango_uri" required placeholder="stand1/psu/ngi_02">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="real_name">Название на стенде</label>
+                    <input id="real_name" type="text" name="real_name" required placeholder="Источник питания NGI">
+                </div>
+                <div class="form-row">
+                    <label for="model_name">Модель прибора</label>
+                    <input id="model_name" type="text" name="model_name" required placeholder="NGI N3413E">
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="form-row">
+                    <label for="serial_number">Серийный номер</label>
+                    <input id="serial_number" type="text" name="serial_number">
+                </div>
+                <div class="form-row">
+                    <label for="inventory_number">Инвентарный номер</label>
+                    <input id="inventory_number" type="text" name="inventory_number">
+                </div>
+                <div class="form-row">
+                    <label for="ip_address">IP-адрес</label>
+                    <input id="ip_address" type="text" name="ip_address" placeholder="192.168.10.20">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="port">TCP-порт</label>
+                    <input id="port" type="number" name="port" min="1" max="65535" placeholder="5025">
+                </div>
+                <div class="form-row">
+                    <label for="description">Описание</label>
+                    <input id="description" type="text" name="description">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Зарегистрировать прибор</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Настройка измерительного канала и SCPI-команд</h2>
+        <form method="post" action="/channels/upsert" id="channel-form">
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="ch_device_id">Прибор</label>
+                    <select id="ch_device_id" name="device_id" required>
+                        {% for d in devices %}
+                        <option value="{{ d.device_id }}">{{ d.real_name }} ({{ d.model_name }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label for="ch_channel_index">Физический канал прибора (channel_index)</label>
+                    <input id="ch_channel_index" type="number" name="channel_index" min="1" value="1" required>
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="form-row">
+                    <label for="ch_attribute_name">Атрибут Tango</label>
+                    <input id="ch_attribute_name" type="text" name="attribute_name" required placeholder="ch1_voltage">
+                </div>
+                <div class="form-row">
+                    <label for="ch_display_name">Подпись в UI</label>
+                    <input id="ch_display_name" type="text" name="display_name" required placeholder="Напряжение CH1, В">
+                </div>
+                <div class="form-row">
+                    <label for="ch_unit">Единица измерения</label>
+                    <input id="ch_unit" type="text" name="unit" required placeholder="V">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-row">
+                    <label for="ch_noise_floor">Порог шума (noise_floor)</label>
+                    <input id="ch_noise_floor" type="number" name="noise_floor" step="any" min="0" value="0.0" required>
+                </div>
+                <div class="form-row">
+                    <label for="ch_compliance_limit">Предел отсечки (compliance_limit)</label>
+                    <input id="ch_compliance_limit" type="number" name="compliance_limit" step="any" placeholder="Необязательно">
+                </div>
+            </div>
+            <div class="form-row">
+                <label for="ch_scpi_commands">Шаблоны SCPI-команд (JSON)</label>
+                <textarea id="ch_scpi_commands" name="scpi_commands" rows="4">{"select": "INST:NSEL 1", "enable": "OUTP ON", "disable": "OUTP OFF", "set_v": "VOLT {v:.3f}", "meas": "MEAS:VOLT?"}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Сохранить / обновить канал</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Реестр приборов стенда</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Tango URI</th>
+                    <th>Прибор / Модель</th>
+                    <th>Протокол</th>
+                    <th>Сеть</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in devices %}
+                <tr>
+                    <td>{{ d.device_id }}</td>
+                    <td><code>{{ d.tango_uri }}</code></td>
+                    <td>
+                        <strong>{{ d.real_name }}</strong><br>
+                        <span class="muted">{{ d.model_name }}{% if d.inventory_number %} · {{ d.inventory_number }}{% endif %}</span>
+                    </td>
+                    <td>{{ d.type_name }} <span class="badge badge-muted">{{ d.protocol }}</span></td>
+                    <td>{{ d.ip_address or '—' }}{% if d.port %}:{{ d.port }}{% endif %}</td>
+                    <td>
+                        {% if d.is_online %}
+                        <span class="badge badge-ok">ONLINE</span>
+                        {% else %}
+                        <span class="badge badge-err">OFFLINE</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <form method="post" action="/devices/{{ d.device_id }}/delete" onsubmit="return confirm('Удалить прибор {{ d.real_name }}?');">
+                            <button type="submit" class="btn btn-sm btn-danger">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Каналы приборов и декларативные SCPI-команды</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Прибор</th>
+                    <th>CH#</th>
+                    <th>Атрибут</th>
+                    <th>Название</th>
+                    <th>Ед.</th>
+                    <th>Шум / Лимит</th>
+                    <th>SCPI-шаблоны</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ch in channels %}
+                <tr>
+                    <td>{{ ch.channel_id }}</td>
+                    <td>
+                        {{ ch.device_name }}<br>
+                        <span class="muted"><code>{{ ch.tango_uri }}</code></span>
+                    </td>
+                    <td><span class="badge badge-info">CH{{ ch.channel_index }}</span></td>
+                    <td><code>{{ ch.attribute_name }}</code></td>
+                    <td>{{ ch.display_name }}</td>
+                    <td>{{ ch.unit }}</td>
+                    <td>{{ ch.noise_floor }} / {{ ch.compliance_limit if ch.compliance_limit is not none else '—' }}</td>
+                    <td style="max-width: 380px;">
+                        <code style="display: block; white-space: pre-wrap; word-break: break-word;">{{ ch.scpi_commands | tojson }}</code>
+                    </td>
+                    <td>
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-edit-channel"
+                            data-device-id="{{ ch.device_id }}"
+                            data-channel-index="{{ ch.channel_index }}"
+                            data-attribute-name="{{ ch.attribute_name }}"
+                            data-display-name="{{ ch.display_name }}"
+                            data-unit="{{ ch.unit }}"
+                            data-noise-floor="{{ ch.noise_floor }}"
+                            data-compliance-limit="{{ ch.compliance_limit if ch.compliance_limit is not none else '' }}"
+                            data-scpi='{{ ch.scpi_commands | tojson }}'
+                        >Загрузить в форму</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll('.btn-edit-channel').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('ch_device_id').value = btn.dataset.deviceId;
+        document.getElementById('ch_channel_index').value = btn.dataset.channelIndex;
+        document.getElementById('ch_attribute_name').value = btn.dataset.attributeName;
+        document.getElementById('ch_display_name').value = btn.dataset.displayName;
+        document.getElementById('ch_unit').value = btn.dataset.unit;
+        document.getElementById('ch_noise_floor').value = btn.dataset.noiseFloor;
+        document.getElementById('ch_compliance_limit').value = btn.dataset.complianceLimit;
+        try {
+            const parsed = JSON.parse(btn.dataset.scpi || '{}');
+            document.getElementById('ch_scpi_commands').value = JSON.stringify(parsed, null, 2);
+        } catch {
+            document.getElementById('ch_scpi_commands').value = btn.dataset.scpi || '{}';
+        }
+        document.getElementById('channel-form').scrollIntoView({ behavior: 'smooth' });
+    });
+});
+</script>
+{% endblock %}
